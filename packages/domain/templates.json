@@ -1,0 +1,42 @@
+{
+  "tee": {
+    "label": "Áo thun",
+    "slot": "top",
+    "palette": ["#ede6d6", "#475342", "#252727"]
+  },
+  "polo": {
+    "label": "Áo polo",
+    "slot": "top",
+    "palette": ["#6c775f", "#efebe1", "#394757"]
+  },
+  "sweater": {
+    "label": "Áo len",
+    "slot": "top",
+    "palette": ["#ad6951", "#cec1ae", "#536253"]
+  },
+  "tank": {
+    "label": "Áo sát nách",
+    "slot": "top",
+    "palette": ["#454039", "#bd9777", "#f1e4ce"]
+  },
+  "trousers": {
+    "label": "Quần ống suông",
+    "slot": "bottom",
+    "palette": ["#625c50", "#adab94", "#2e3033"]
+  },
+  "denim": {
+    "label": "Quần jeans",
+    "slot": "bottom",
+    "palette": ["#536d80", "#394d5f", "#7a8587"]
+  },
+  "shorts": {
+    "label": "Quần short",
+    "slot": "bottom",
+    "palette": ["#bfae89", "#78836a", "#453f34"]
+  },
+  "skirt": {
+    "label": "Chân váy",
+    "slot": "bottom",
+    "palette": ["#827060", "#454946", "#c29a8d"]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "fashionstore-studio",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.14.0 <25"
+  },
+  "scripts": {
+    "dev": "node scripts/run.mjs dev",
+    "build": "tsc -p apps/api/tsconfig.json && next build apps/web --webpack",
+    "start": "node scripts/run.mjs start",
+    "typecheck": "next typegen apps/web && tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "test:ui": "tsc -p apps/api/tsconfig.json && node scripts/check-ui.mjs",
+    "assets": "node scripts/thumbnails.mjs",
+    "format": "prettier --write apps/api/src apps/web/app packages scripts tests",
+    "admin": "node --env-file-if-exists=.env dist/apps/api/src/main.js grant-admin",
+    "test": "tsc -p apps/api/tsconfig.json && node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "@react-three/fiber": "^9.4.0",
+    "next": "^16.2.0",
+    "pg": "^8.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "three": "^0.183.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.183.0",
+    "playwright-core": "^1.56.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.3"
+  }
+}
