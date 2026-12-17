@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
@@ -22,11 +22,19 @@ test("avatar, looks, guest upgrade, catalog publication and ownership across acc
     SQLITE_PATH: join(tmp, "db"),
     DATABASE_URL: process.env.TEST_DATABASE_URL || "",
     COOKIE_SECURE: "false",
+    AI_PROVIDER: "fashn",
+    HF_TOKEN: "",
+    FASHN_API_KEY: "fake-for-tests",
+    FASHN_DAILY_LIMIT: "1",
   };
-  const server = spawn(process.execPath, ["dist/apps/api/src/main.js"], {
-    env,
-    stdio: ["ignore", "ignore", "pipe"],
-  });
+  const server = spawn(
+    process.execPath,
+    ["--import", "./tests/mock-fashn.mjs", "dist/apps/api/src/main.js"],
+    {
+      env,
+      stdio: ["ignore", "ignore", "pipe"],
+    },
+  );
   let logs = "";
   server.stderr.on("data", (b) => (logs += b));
   t.after(async () => {
@@ -86,6 +94,33 @@ test("avatar, looks, guest upgrade, catalog publication and ownership across acc
       color: model.templates.trousers.palette[2],
     },
   };
+  const photo =
+    "data:image/png;base64," +
+    (await readFile("apps/web/public/garments/mannequin.png")).toString(
+      "base64",
+    );
+  const trial = {
+    photo,
+    items,
+    avatarId: first.id,
+    consent: true,
+    provider: "fashn",
+  };
+  assert.equal(initial.photoProvider, "fashn");
+  await a("photo-tryon", "POST", { ...trial, provider: "huggingface" }, 400);
+  await a("photo-tryon", "POST", { ...trial, consent: false }, 400);
+  await b("photo-tryon", "POST", trial, 400);
+  await a(
+    "photo-tryon",
+    "POST",
+    { ...trial, photo: "data:image/png;base64,dGVzdA==" },
+    400,
+  );
+  const job = await a("photo-tryon", "POST", trial);
+  await b("photo-tryon/" + job.id, "GET", {}, 404);
+  assert.equal((await a("photo-tryon/" + job.id)).status, "processing");
+  assert.equal((await a("photo-tryon/" + job.id)).image, photo);
+  await a("photo-tryon", "POST", trial, 429);
   const look = await a("looks", "POST", {
     name: "Bộ A",
     version: first.version,
@@ -170,7 +205,11 @@ test("avatar, looks, guest upgrade, catalog publication and ownership across acc
   );
   const product = await a("products", "POST", {
     ...entry,
+    photos: { [listing.colors[0]]: photo },
   });
+  const productPhoto =
+    "product-photo/" + product.id + "/" + listing.colors[0].slice(1);
+  await b(productPhoto, "GET", {}, 404);
   assert.ok(!(await b("studio")).products.some((p) => p.id === product.id));
   await b("moderation/" + product.id, "POST", { status: "published" }, 403);
   execFileSync(
@@ -182,7 +221,13 @@ test("avatar, looks, guest upgrade, catalog publication and ownership across acc
   const published = (await b("studio")).products.find(
     (p) => p.id === product.id,
   );
-  assert.deepEqual(published.listing, listing);
+  assert.deepEqual(published.listing, {
+    ...listing,
+    photoColors: listing.colors,
+  });
+  const publicPhoto = await fetch(base + productPhoto);
+  assert.ok(publicPhoto.ok);
+  assert.equal(publicPhoto.headers.get("content-type"), "image/jpeg");
   assert.equal(model.suggest(first.body, published), "S");
   const saveItem = (size, color, status) =>
     a(

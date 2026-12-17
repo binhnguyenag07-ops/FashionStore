@@ -14,6 +14,8 @@ const schema = [
   "CREATE TABLE IF NOT EXISTS shops (id TEXT PRIMARY KEY,owner TEXT UNIQUE REFERENCES accounts(id),name TEXT NOT NULL UNIQUE)",
   "CREATE TABLE IF NOT EXISTS products (id TEXT PRIMARY KEY,shop TEXT NOT NULL REFERENCES shops(id), name TEXT NOT NULL,style TEXT NOT NULL,price INTEGER NOT NULL,status TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS listings (product TEXT PRIMARY KEY REFERENCES products(id), details TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS product_photos (product TEXT REFERENCES products(id),color TEXT,image TEXT NOT NULL,PRIMARY KEY(product,color))",
+  "CREATE TABLE IF NOT EXISTS photo_jobs (id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES accounts(id),prediction TEXT,created BIGINT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS looks (id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES accounts(id),version TEXT NOT NULL REFERENCES versions(id),name TEXT NOT NULL,items TEXT NOT NULL,created BIGINT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS favorites (owner TEXT NOT NULL REFERENCES accounts(id),product TEXT NOT NULL REFERENCES products(id),PRIMARY KEY(owner,product))",
 ];

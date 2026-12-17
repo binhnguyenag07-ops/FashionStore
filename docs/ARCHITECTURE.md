@@ -1,8 +1,20 @@
-# Kiến trúc FashionStore — phòng thay đồ trên avatar 3D
+# Kiến trúc FashionStore
+
+## Luồng thử đồ trên ảnh
+
+Tab mặc định dùng ảnh toàn thân do người dùng chọn. [Mã trình duyệt](../apps/web/app/photo.ts) thu nhỏ ảnh về cạnh dài tối đa 2048 px và chỉ ghi vào IndexedDB khi người dùng chọn ghi nhớ. Mỗi hồ sơ có khóa theo ID tài khoản trên trình duyệt hiện tại. Ảnh này không đồng bộ sang thiết bị khác. Xóa ảnh trong phòng thử để xóa bản ghi cục bộ. Đăng xuất không tự xóa ảnh đã chọn ghi nhớ.
+
+Sau khi xác nhận, trình duyệt gọi `POST /api/photo-tryon` với ảnh, ID avatar và bộ phối. NestJS xác thực phiên, quyền sở hữu, sản phẩm, màu và size. Sharp giải mã và mã hóa lại ảnh để loại bỏ metadata. Server lấy ảnh sản phẩm theo màu từ `product_photos` hoặc dùng ảnh minh họa đi kèm, ghép các món trên một nền trắng. Server giữ chỗ trong hạn mức chung trước khi gửi ảnh cho FASHN. Khóa API, email và số đo không xuất hiện trong nội dung ảnh gửi cho dịch vụ. Khóa chỉ dùng làm thông tin xác thực từ máy chủ.
+
+Trình duyệt gọi `GET /api/photo-tryon/:id` mỗi 3 giây. Chỉ chủ lượt thử được nhận kết quả. Bảng `photo_jobs` lưu mã lượt, chủ sở hữu, mã xử lý và thời gian. Khi tạo lượt mới, máy chủ dọn các bản ghi cũ hơn 24 giờ. Ảnh người và kết quả không được ghi vào database. Xem [chính sách dữ liệu của FASHN](https://docs.fashn.ai/api-overview/data-retention-privacy) cho cách họ xử lý đầu vào và đầu ra base64.
+
+Với `AI_PROVIDER=huggingface`, [backend](../apps/api/src/space.ts) gửi từng món đến [Space FASHN VTON 1.5](https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5) qua Gradio. Ảnh sản phẩm cần chụp riêng trên nền phẳng. Nếu chọn cả bộ, kết quả thử áo trở thành ảnh đầu vào cho lượt thử quần. Backend giữ kết quả trong RAM tối đa 10 phút sau khi hoàn tất. Khởi động lại máy chủ sẽ mất lượt đang xử lý. Chế độ này dành cho một tiến trình backend. Chính sách của API trả phí ở trên không áp dụng cho Space công khai.
+
+Kiểm thử tích hợp và giao diện dùng [phản hồi mô phỏng](../tests/mock-fashn.mjs) trong tiến trình test riêng. Muốn đánh giá khuôn mặt và độ đúng sản phẩm cần dùng ảnh được phép sử dụng và hạn mức GPU hoặc credit. Ảnh ví dụ trên trang đầu được tạo riêng bằng AI.
 
 ## 1. Mô hình sản phẩm
 
-Người dùng tạo avatar cá nhân từ đầu, lưu vào tài khoản và dùng avatar đó để thử nhiều sản phẩm như một game thời trang. Avatar 3D và thay đồ là chức năng trung tâm của MVP.
+Tab Avatar 3D cho phép tạo hình thể theo số đo, lưu vào tài khoản và thử nhiều sản phẩm. Các phần dưới mô tả kiến trúc và lộ trình của chế độ này.
 
 ```text
 Tạo tài khoản → tạo/chỉnh avatar → lưu avatar mặc định

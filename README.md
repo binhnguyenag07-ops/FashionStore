@@ -1,6 +1,6 @@
 # Nếp Studio · FashionStore
 
-Phòng thử đồ 3D trên web. Tạo avatar theo số đo, chọn áo từ một thương hiệu và quần từ thương hiệu khác, rồi lưu cả bộ. Mỗi bộ phối ghi lại phiên bản avatar lúc lưu. Bạn có thể mở lại bộ cũ sau khi chỉnh hình thể.
+Thử đồ trên ảnh toàn thân hoặc avatar 3D. Chọn áo và quần từ các thương hiệu khác nhau, xem gợi ý size và lưu bộ phối. Ảnh thử do AI tạo có thể khác người thật. Chế độ 3D vẫn hoạt động khi chưa có khóa API.
 
 ![Phòng thử đồ và tủ trang phục trong Nếp Studio](docs/studio.png)
 
@@ -15,7 +15,29 @@ npm.cmd run dev
 
 Mở [Nếp Studio trên máy](http://127.0.0.1:3000). Trên macOS/Linux dùng `npm` thay cho `npm.cmd`. API dùng cổng 4100. Lần đầu mở trang, server tạo phiên khách và SQLite ở `.data/fashion.sqlite`, cùng tám mẫu của ba thương hiệu demo. Số đo và bộ phối thuộc phiên khách trên trình duyệt đó. Đăng ký để giữ dữ liệu và đăng nhập từ thiết bị khác. Có thể dừng ứng dụng bằng Ctrl+C.
 
-## Thử một bộ phối
+## Thử trên ảnh của bạn
+
+1. Ở tab **Ảnh của tôi**, chọn **Tải ảnh toàn thân của bạn**. Chọn ảnh chính diện đủ sáng, rõ mặt và cả hai bàn chân. Điền số đo, chọn ghi nhớ trên trình duyệt riêng nếu muốn, rồi bấm **Lưu ảnh và số đo**. Ảnh minh họa AI ban đầu chỉ hướng dẫn cách chụp.
+2. Chọn sản phẩm, màu, size và bấm **Chọn để thử trên ảnh**. Bỏ món không cần thử ở phần **Bộ đồ đã chọn**. Thương hiệu có thể đăng ảnh sản phẩm theo từng màu. Với màu thiếu ảnh thật, ứng dụng dùng ảnh từ mẫu 3D.
+3. Khi dịch vụ đã bật, bấm **Thử bộ này trên ảnh** và đọc thông tin trước khi xác nhận gửi ảnh cho FASHN. So sánh với ảnh gốc, tải ảnh kết quả về máy nếu muốn giữ. Khi thay đồ, ứng dụng dùng lại ảnh gốc để tránh tích lũy sai lệch. **Lưu bộ phối** lưu sản phẩm và phiên bản số đo. Ảnh kết quả chỉ nằm trong bộ nhớ trang.
+
+### Bật thử đồ qua Hugging Face
+
+1. Nếu chưa có `.env`, sao chép `.env.example` thành `.env` ở thư mục gốc. Giữ `AI_PROVIDER=huggingface`.
+2. [Tạo token chỉ đọc cho Space của FASHN](https://huggingface.co/settings/tokens/new?tokenType=fineGrained&displayName=FashionStore&repos=space%3Afashn-ai%2Ffashn-vton-1.5&repoPermissions=repo.content.read). Dán giá trị vào `HF_TOKEN=` trong `.env`, lưu rồi khởi động lại ứng dụng. Giữ bí mật token.
+3. Bắt đầu với một áo và [ảnh mẫu](apps/web/public/example.png). Sau khi xác nhận, ảnh được gửi đến [Space công khai](https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5). Chỉ dùng ảnh được phép chia sẻ với bên thứ ba.
+
+Một bộ gồm áo và quần dùng hai lượt GPU liên tiếp. [Hạn mức GPU của Hugging Face](https://huggingface.co/docs/hub/spaces-api-endpoints) tính riêng với giới hạn số bộ của ứng dụng. Khi hết hạn mức, ứng dụng dừng và báo lỗi. Ứng dụng không tự chuyển sang Try-On Max.
+
+### Bật dịch vụ trả phí
+
+Tạo khóa theo [hướng dẫn FASHN](https://docs.fashn.ai/getting-started/api-setup). Đặt `AI_PROVIDER=fashn` và `FASHN_API_KEY` trong `.env` ở thư mục gốc rồi khởi động lại ứng dụng. Nếu dùng Compose, chạy lại `docker compose up -d --build`. Không đưa khóa vào Git, mã frontend hay biến `NEXT_PUBLIC_*`.
+
+Ứng dụng yêu cầu một ảnh [Try-On Max chất lượng cao 2K](https://docs.fashn.ai/api-reference/tryon-max) với chi phí theo tài liệu là 4 credit mỗi ảnh. `FASHN_DAILY_LIMIT=5` giới hạn toàn máy chủ ở 5 yêu cầu mỗi ngày UTC, bao gồm yêu cầu đã gửi nhưng gặp lỗi. Đặt bằng 0 để chặn gửi. Phiên khách có thể dùng hạn mức này. Trước khi công khai dịch vụ trả phí, nên cấp quyền theo tài khoản và giới hạn ngân sách.
+
+Nếp dùng số đo để gợi ý size và dựng hình 3D. Ảnh AI được tạo từ ảnh người và hình sản phẩm, không mô phỏng kích thước may của từng size. Kiểm tra bảng size của hãng trước khi mua.
+
+## Thử một bộ phối trên tab Avatar 3D
 
 1. Chọn **Tạo avatar**. Chỉnh chiều cao, ngực, eo, hông, vai, dài chân trong, dài cổ, dài bàn chân, kiểu tóc và màu da. Cân nặng được lưu trong hồ sơ. Để bắt đầu từ ảnh, chỉnh chiều cao rồi mở **Tạo dáng người từ ảnh toàn thân**.
 2. Chọn một món trong **Tủ trang phục**, chọn màu và size rồi bấm **Thử trên avatar**. Thay áo giữ lại quần đang mặc. Kéo để xoay hoặc dùng các nút bên phải avatar để đổi góc nhìn.
@@ -39,6 +61,7 @@ Lệnh dùng bản API đã biên dịch sau `npm run dev` hoặc `npm run build
 
 | Khi người dùng | Code chạy ở đâu |
 | --- | --- |
+| Thử trên ảnh và so sánh với bản gốc | [PhotoStage](apps/web/app/PhotoStage.tsx), [API thử đồ](apps/api/src/photo.controller.ts) và [xử lý ảnh](apps/api/src/photos.ts) |
 | Chỉnh hình thể, thay đồ và xoay avatar | [Viewer React Three Fiber](apps/web/app/Viewer.tsx) gọi [bộ ghép mẫu GLB](packages/scene/fitted.mjs) và [hình học cơ thể](packages/scene/mannequin.mjs) |
 | Chọn sản phẩm, lưu hoặc mở bộ phối | [Phòng thử đồ](apps/web/app/page.tsx) và [API avatar/outfit](apps/api/src/fitting.controller.ts) |
 | Nhập số đo hoặc chọn size | [Kiểu dữ liệu, miền số đo và bảng size](packages/domain/model.ts) |

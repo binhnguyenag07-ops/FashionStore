@@ -6,8 +6,15 @@ import { store } from "./studio";
 import { AccountsController } from "./accounts.controller";
 import { FittingController } from "./fitting.controller";
 import { BrandsController } from "./brands.controller";
+import { PhotoController } from "./photo.controller";
+import { json } from "express";
 @Module({
-  controllers: [AccountsController, FittingController, BrandsController],
+  controllers: [
+    AccountsController,
+    FittingController,
+    BrandsController,
+    PhotoController,
+  ],
 })
 class App {}
 async function main() {
@@ -22,7 +29,10 @@ async function main() {
     await store.close();
     return;
   }
-  const app = await NestFactory.create(App, { logger: ["error", "warn"] });
+  const app = await NestFactory.create(App, {
+    logger: ["error", "warn"],
+    bodyParser: false,
+  });
   app.setGlobalPrefix("api");
   const throttle = new Map<string, { count: number; until: number }>();
   app.use((r: Request, res: Response, next: () => void) => {
@@ -47,6 +57,8 @@ async function main() {
     }
     next();
   });
+  app.use(["/api/photo-tryon", "/api/products"], json({ limit: "8mb" }));
+  app.use(json({ limit: "100kb" }));
   await app.listen(
     Number(process.env.API_PORT || 4100),
     process.env.API_HOST || "127.0.0.1",

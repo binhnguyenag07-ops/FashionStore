@@ -12,9 +12,13 @@ const landmarks = ["Đỉnh đầu", "Gót chân", "Vai trái", "Vai phải"];
 export default function PhotoGuide({
   height,
   apply,
+  onPhoto,
+  opened,
 }: {
   height: number;
   apply: (shape: Partial<Body>) => void;
+  onPhoto?: (photo: File) => void;
+  opened?: boolean;
 }) {
   const [photo, setPhoto] = useState<File | null>(null),
     [url, setUrl] = useState(""),
@@ -26,10 +30,10 @@ export default function PhotoGuide({
   useEffect(() => setEstimate(null), [height, photo]);
   function confirm(shape: Partial<Body>) {
     apply(shape);
-    setPhoto(null);
+    if (!onPhoto) setPhoto(null);
     setPoints([]);
     setEstimate(null);
-    setLoaded(false);
+    if (!onPhoto) setLoaded(false);
   }
   useEffect(() => {
     if (!photo) {
@@ -53,11 +57,16 @@ export default function PhotoGuide({
     value <= ranges.shoulders[1] &&
     points[1].y > points[0].y;
   return (
-    <details className="photo-guide">
-      <summary>Tạo dáng người từ ảnh toàn thân</summary>
+    <details className="photo-guide" open={opened}>
+      <summary>
+        {opened ? "Ảnh toàn thân" : "Tạo dáng người từ ảnh toàn thân"}
+      </summary>
       <p className="muted">
         Đặt chiều cao trước. Chọn ảnh chính diện trên nền trơn tương phản, thấy
-        cả đầu và chân, hai tay hơi tách thân. Ảnh chỉ được xử lý trên máy bạn.
+        cả đầu và chân, hai tay hơi tách thân. Ước lượng số đo diễn ra trên máy.{" "}
+        {onPhoto
+          ? "Chỉ gửi ảnh đến dịch vụ AI khi bạn xác nhận tạo ảnh thử."
+          : ""}
       </p>
       <input
         type="file"
@@ -70,18 +79,19 @@ export default function PhotoGuide({
           setPoints([]);
           setError("");
           if (!f) {
-            setPhoto(null);
+            if (!onPhoto) setPhoto(null);
             return;
           }
           if (
             f.size > 12 * 1024 * 1024 ||
             !["image/jpeg", "image/png", "image/webp"].includes(f.type)
           ) {
-            setPhoto(null);
+            if (!onPhoto) setPhoto(null);
             setError("Chọn ảnh JPEG, PNG hoặc WebP dưới 12 MB.");
             return;
           }
           setPhoto(f);
+          onPhoto?.(f);
         }}
       />
       {url && (

@@ -31,13 +31,21 @@ try {
       API_PORT: "4517",
       INTERNAL_API_URL: "http://127.0.0.1:4517",
       COOKIE_SECURE: "false",
+      AI_PROVIDER: "huggingface",
+      HF_TOKEN: "fake-for-tests",
+      FASHN_API_KEY: "",
+      FASHN_DAILY_LIMIT: "3",
       NEXT_TELEMETRY_DISABLED: "1",
     };
     children.push(
-      spawn(process.execPath, ["dist/apps/api/src/main.js"], {
-        env,
-        stdio: "inherit",
-      }),
+      spawn(
+        process.execPath,
+        ["--import", "./tests/mock-fashn.mjs", "dist/apps/api/src/main.js"],
+        {
+          env,
+          stdio: "inherit",
+        },
+      ),
       spawn(
         process.execPath,
         [
@@ -83,6 +91,56 @@ try {
   });
   await page.goto(base, { timeout: 90000 });
   await page.getByRole("button", { name: "Tạo avatar", exact: true }).waitFor();
+  await page
+    .locator(".example-stage .portrait")
+    .evaluate((img) => img.decode());
+  mkdirSync("test-results", { recursive: true });
+  await page.screenshot({ path: "test-results/photo-desktop.png" });
+  if (!process.env.STUDIO_URL) {
+    const sample = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    });
+    sample.on("pageerror", (e) => errors.push(e.message));
+    await sample.goto(base);
+    await sample
+      .locator(".example-stage .portrait")
+      .evaluate((img) => img.decode());
+    await sample.screenshot({ path: "test-results/photo-mobile.png" });
+    await sample
+      .getByRole("button", { name: "Tải ảnh toàn thân của bạn" })
+      .click();
+    await sample
+      .getByLabel("Chọn ảnh toàn thân")
+      .setInputFiles("apps/web/public/example.png");
+    await sample.getByLabel(/Ghi nhớ ảnh/).check();
+    await sample.getByRole("button", { name: "Lưu ảnh và số đo" }).click();
+    await sample.getByRole("button", { name: "Thử bộ này trên ảnh" }).waitFor();
+    await sample.reload();
+    await sample.getByRole("button", { name: "Thử bộ này trên ảnh" }).click();
+    await sample.getByText(/Space công khai của FASHN/).waitFor();
+    await sample
+      .getByRole("button", { name: "Đồng ý gửi ảnh và tạo ảnh thử" })
+      .click();
+    await sample.getByRole("button", { name: "Ảnh gốc", exact: true }).click();
+    await sample.getByRole("button", { name: "Sau khi thử" }).click();
+    await sample
+      .getByRole("button", { name: "Thử Áo thun Air Cotton", exact: true })
+      .click();
+    await sample.getByRole("button", { name: "Chọn để thử trên ảnh" }).click();
+    await sample.getByRole("button", { name: "Thử bộ này trên ảnh" }).waitFor();
+    assert.equal(await sample.locator(".compare").count(), 0);
+    await sample.getByRole("button", { name: "Xóa ảnh", exact: true }).click();
+    await sample.getByRole("button", { name: "Xóa ảnh khỏi máy" }).click();
+    await sample.locator(".example-stage").waitFor();
+    await sample.reload();
+    await sample.getByRole("button", { name: "Chỉnh avatar" }).waitFor();
+    await sample.locator(".example-stage").waitFor();
+    await sample.close();
+    console.log(
+      "Local photo persistence, confirmation, mocked render, compare, swap and deletion passed.",
+    );
+  }
+  await page.getByRole("button", { name: "Avatar 3D", exact: true }).click();
   async function waitForModels(area = ".stage") {
     await page
       .locator(area + ' canvas[data-models="ready"][data-light="studio"]')
@@ -108,7 +166,9 @@ try {
   await page.getByRole("button", { name: "Phóng to phòng thử" }).click();
   await page.getByRole("button", { name: "Xoay phải" }).click();
   await waitForModels();
-  await page.locator(".stage").screenshot({ path: "test-results/detail.png" });
+  await page
+    .locator(".stage:visible")
+    .screenshot({ path: "test-results/detail.png" });
   await page.getByRole("button", { name: "Góc nhìn ban đầu" }).click();
   await page.getByRole("button", { name: "Thu nhỏ", exact: true }).click();
   await page
@@ -161,6 +221,7 @@ try {
     .getByRole("button", { name: "Chỉnh avatar", exact: true })
     .waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Avatar 3D", exact: true }).click();
   await waitForModels();
   assert.ok(
     await page.evaluate(

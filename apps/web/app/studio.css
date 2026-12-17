@@ -1108,6 +1108,164 @@ dialog::backdrop {
 .photo-actions button {
   text-decoration: underline;
 }
+.mode-tabs,
+.compare {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  background: #f8f6f0;
+}
+.mode-tabs button,
+.compare button {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  border-radius: 10px;
+  padding: 9px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.mode-tabs [aria-pressed="true"],
+.compare [aria-pressed="true"] {
+  background: #364b37;
+  color: white;
+}
+.stage.photo-stage {
+  height: clamp(375px, 54vh, 690px);
+  background: #e8e4dd;
+}
+.portrait,
+.saved-portrait,
+.photo-large,
+.item-photo {
+  display: block;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+.photo-large {
+  height: 73dvh;
+}
+.saved-portrait,
+.item-photo {
+  height: min(32dvh, 330px);
+  background: #f1eee7;
+  border-radius: 12px;
+}
+.photo-expand,
+.compare,
+.generating {
+  position: absolute;
+  background: #fffdf8e8;
+  border-radius: 24px;
+  box-shadow: 0 2px 9px #34240e15;
+}
+.photo-expand {
+  top: 16px;
+  right: 16px;
+}
+.compare,
+.generating {
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92%;
+  padding: 4px;
+}
+.compare button {
+  border-radius: 22px;
+  padding: 7px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.generating {
+  padding: 10px 16px;
+  text-align: center;
+  font-size: 13px;
+}
+.photo-bar {
+  padding: 12px 17px;
+  border-bottom: 1px solid #e6e2d8;
+}
+.photo-bar p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #656354;
+  text-align: center;
+  margin: 7px auto 0;
+}
+.photo-bar .photo-actions {
+  margin-bottom: 10px;
+}
+.photo-actions a {
+  text-decoration: underline;
+}
+.photo-bar .photo-notice {
+  padding: 9px;
+  border-radius: 8px;
+  background: #f7f1e2;
+  color: #664924;
+}
+.photo-measures > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 22px;
+}
+.photo-measures input {
+  width: 100%;
+  margin: 6px 0;
+}
+.dialog-inner .remember {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+.remember input {
+  accent-color: #364b37;
+}
+.product-photos label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.product-photos input {
+  min-width: 0;
+  flex: 1;
+}
+.product-photos i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #aaa;
+  border-radius: 50%;
+}
+.photo-bar button:disabled {
+  cursor: default;
+}
+.stage-card:has(.photo-stage):has(> div:not([hidden]) > .photo-stage) {
+  position: relative;
+  top: 0;
+}
+@media (max-width: 540px) {
+  .photo-measures > div {
+    grid-template-columns: 1fr;
+  }
+  .stage.photo-stage {
+    height: clamp(300px, 44svh, 480px);
+  }
+  .photo-stage .stage-label {
+    top: 10px;
+    left: 9px;
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

@@ -16,6 +16,7 @@ import {
   type Style,
 } from "../../../packages/domain/model";
 import { store, nameOf, account, fail } from "./studio";
+import { normalizePhoto } from "./photos";
 function readListing(input: Listing, style: Style): Listing {
   if (
     !input ||
@@ -75,7 +76,7 @@ export class BrandsController {
       return created[0];
     });
   }
-  @Post("products") createProduct(@Req() r: Request, @Payload() b: any) {
+  @Post("products") async createProduct(@Req() r: Request, @Payload() b: any) {
     const name = nameOf(b?.name),
       style = b?.style,
       price = b?.price;
@@ -89,6 +90,19 @@ export class BrandsController {
       fail("Kiểm tra mẫu 3D và giá.");
     const listing =
       b.listing === undefined ? null : readListing(b.listing, style as Style);
+    const photos: Record<string, string> = {};
+    if (listing && b.photos) {
+      await store.tx(async (q) => {
+        const u = await account(q, r);
+        if (!(await q("SELECT id FROM shops WHERE owner=$1", [u.id])).length)
+          throw new ForbiddenException();
+      });
+      for (const color of listing.colors) {
+        if (b.photos[color])
+          photos[color] = await normalizePhoto(b.photos[color], 1600);
+      }
+      if (Object.keys(photos).length) listing.photoColors = Object.keys(photos);
+    }
     return store.tx(async (q) => {
       const user = await account(q, r);
       const [shop] = await q("SELECT id FROM shops WHERE owner=$1", [user.id]);
@@ -103,6 +117,11 @@ export class BrandsController {
           id,
           JSON.stringify(listing),
         ]);
+      for (const [color, image] of Object.entries(photos))
+        await q(
+          "INSERT INTO product_photos(product,color,image) VALUES($1,$2,$3)",
+          [id, color, image],
+        );
       return { id };
     });
   }

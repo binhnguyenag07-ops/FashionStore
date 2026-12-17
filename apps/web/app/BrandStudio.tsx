@@ -9,6 +9,7 @@ import {
   type Style,
 } from "../../../packages/domain/model";
 import { money, thumbnail, labels, api } from "./client";
+import { preparePhoto } from "./photo";
 function listingFromForm(form: FormData): Listing {
   const chart: Listing["chart"] = {};
   for (const size of sizes)
@@ -45,6 +46,25 @@ function ListingEditor({ style }: { style: Style }) {
             </label>
           ))}
         </div>
+      </fieldset>
+      <fieldset className="listing-options product-photos">
+        <legend>Ảnh thật theo màu</legend>
+        <p className="muted">
+          Chụp chính diện từng món trên nền sáng, không có người mẫu. Màu thiếu
+          ảnh sẽ dùng hình minh họa.
+        </p>
+        {defaults.colors.map((color, i) => (
+          <label key={color}>
+            <i style={{ background: color }} />
+            Màu {i + 1}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              name={"photo" + color}
+              aria-label={"Ảnh màu " + (i + 1)}
+            />
+          </label>
+        ))}
       </fieldset>
       <fieldset className="listing-options">
         <legend>
@@ -207,11 +227,19 @@ export default function BrandStudio({
               const form = e.currentTarget,
                 f = new FormData(form);
               void work(async () => {
+                const listing = listingFromForm(f);
+                const photos: Record<string, string> = {};
+                for (const color of listing.colors) {
+                  const file = f.get("photo" + color);
+                  if (file instanceof File && file.size)
+                    photos[color] = await preparePhoto(file, 1440);
+                }
                 await api("products", "POST", {
                   name: f.get("name"),
                   price: Number(f.get("price")),
                   style: shopStyle,
-                  listing: listingFromForm(f),
+                  listing,
+                  photos,
                 });
                 await reload();
                 form.reset();

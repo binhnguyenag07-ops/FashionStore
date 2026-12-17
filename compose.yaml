@@ -6,6 +6,10 @@ services:
     environment:
       DATABASE_URL: postgresql://fashion:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/fashion
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-huggingface}
+      HF_TOKEN: ${HF_TOKEN:-}
+      FASHN_API_KEY: ${FASHN_API_KEY:-}
+      FASHN_DAILY_LIMIT: ${FASHN_DAILY_LIMIT:-5}
     depends_on:
       db:
         condition: service_healthy

@@ -2,6 +2,7 @@ import { BadRequestException, UnauthorizedException } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { randomBytes, createHash } from "node:crypto";
 import { Store, Query } from "./db";
+import { photoProvider } from "./photos";
 import {
   ranges,
   tones,
@@ -100,8 +101,11 @@ export async function state(q: Query, user: any) {
     [user.id],
   );
   const [shop] = await q("SELECT id,name FROM shops WHERE owner=$1", [user.id]);
+  const service = photoProvider();
   return {
     account: user,
+    photoEnabled: !!service,
+    photoProvider: service,
     avatar: avatar(a),
     shop: shop || null,
     looks: looks.map((l) => ({

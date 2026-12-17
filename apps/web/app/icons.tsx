@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 const paths = {
+  camera:"M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
   hanger:
     "M8.5 7a3.5 3.5 0 1 1 6 2.5L12 12v1l9 5a1.4 1.4 0 0 1-.7 2.6H3.7A1.4 1.4 0 0 1 3 18l9-5",
   user: "M16.3 7.6a4.3 4.3 0 1 1-8.6 0 4.3 4.3 0 0 1 8.6 0ZM4 21v-2a8 8 0 0 1 16 0v2",

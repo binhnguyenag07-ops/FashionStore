@@ -29,6 +29,8 @@ import { IconButton, Dialog } from "./Dialog";
 import { api, thumbnail, money } from "./client";
 import BrandStudio from "./BrandStudio";
 import PhotoGuide from "./PhotoGuide";
+import PhotoStage from "./PhotoStage";
+import { localPhoto, preparePhoto } from "./photo";
 const Viewer = dynamic(() => import("./Viewer"), { ssr: false });
 const demo: Product[] = seedProducts.map(([id, style, name, brand, price]) => ({
   id,
@@ -74,6 +76,41 @@ export default function Home() {
   const products = studio?.products ?? demo,
     body = view?.body ?? defaultBody;
 
+  const [photoMode, setPhotoMode] = useState(true);
+  const [portrait, setPortrait] = useState<{
+    owner: string;
+    src: string;
+    stored: boolean;
+    revision: number;
+  }>();
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [remember, setRemember] = useState(false);
+  const owner = studio?.account.id;
+  const savedPhoto = owner && portrait?.owner === owner ? portrait : undefined;
+  useEffect(() => {
+    let live = true;
+    setPortrait(undefined);
+    if (owner)
+      void localPhoto(owner)
+        .then((src) => {
+          if (live && src)
+            setPortrait({ owner, src, stored: true, revision: Date.now() });
+        })
+        .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [owner]);
+  async function removePhoto() {
+    if (!owner) return;
+    if (savedPhoto?.stored)
+      await localPhoto(owner, null).catch(() => {
+        throw Error("Không xóa được ảnh đã lưu trong trình duyệt.");
+      });
+    setPortrait(undefined);
+    setPhotoFile(null);
+    setRemember(false);
+  }
   async function reload() {
     const s: Studio = await api("studio");
     setStudio(s);
@@ -140,10 +177,13 @@ export default function Home() {
   function close() {
     if (lock.current) return;
     setPanel(null);
+    setPhotoFile(null);
     setPending(null);
     setError("");
   }
   function avatarEditor() {
+    setPhotoFile(null);
+    setRemember(!!savedPhoto?.stored);
     setPending(null);
     setDraft(studio?.avatar?.body ?? body);
     open("avatar");
@@ -161,25 +201,45 @@ export default function Home() {
   }
   function equip() {
     const item = { productId: chosen.id, color, size };
-    if (!view) {
-      setDraft(defaultBody);
+    if (!view || (photoMode && !savedPhoto)) {
+      avatarEditor();
       setPending(item);
-      open("avatar");
       return;
     }
     setItems((prev) => ({ ...prev, [slotOf(chosen.style)]: item }));
     close();
     returnToAvatar();
-    setToast("Đã thử " + chosen.name);
+    setToast((photoMode ? "Đã chọn " : "Đã thử ") + chosen.name);
   }
   function saveAvatar() {
     void work(async () => {
+      const src = photoFile ? await preparePhoto(photoFile) : savedPhoto?.src;
       const a: Avatar = await api("avatar", "POST", {
         body: draft,
         previousVersion: studio?.avatar?.version ?? null,
       });
       setView(a);
       await reload();
+      if (owner && photoMode && src) {
+        if (remember || savedPhoto?.stored) {
+          try {
+            await localPhoto(owner, remember ? src : null);
+          } catch {
+            throw Error(
+              "Đã lưu số đo nhưng không cập nhật được ảnh trong trình duyệt. Hãy kiểm tra bộ nhớ trên máy.",
+            );
+          }
+        }
+        setPortrait({
+          owner,
+          src,
+          stored: remember,
+          revision: photoFile
+            ? Date.now()
+            : (savedPhoto?.revision ?? Date.now()),
+        });
+      }
+      setPhotoFile(null);
       if (pending)
         setItems((prev) => ({ ...prev, [slotOf(chosen.style)]: pending }));
       setPending(null);
@@ -198,7 +258,9 @@ export default function Home() {
   function returnToAvatar() {
     if (window.matchMedia("(max-width:735px)").matches)
       requestAnimationFrame(() =>
-        document.querySelector(".stage")?.scrollIntoView({ block: "start" }),
+        document
+          .querySelector(".stage-card")
+          ?.scrollIntoView({ block: "start" }),
       );
   }
   const listing = optionsFor(chosen);
@@ -289,7 +351,7 @@ export default function Home() {
             <h1>
               Phòng thử đồ<span>.</span>
             </h1>
-            <p>Thử trang phục và lưu những bản phối trên avatar của bạn.</p>
+            <p>Dùng ảnh toàn thân của bạn để thử đồ và chọn size theo số đo.</p>
           </div>
           <button
             className="secondary"
@@ -304,68 +366,101 @@ export default function Home() {
         <div className="workspace">
           <section
             className={"stage-card " + (wide ? "stage-wide" : "")}
-            aria-label="Avatar 3D"
+            aria-label="Phòng thử cá nhân"
           >
-            <div className="stage">
-              <div className="stage-label">
-                <span className="dot" />{" "}
-                {view &&
-                studio?.avatar &&
-                view.version !== studio.avatar.version ? (
-                  <button onClick={() => setView(studio.avatar)}>
-                    Bản cũ · Dùng avatar hiện tại
-                  </button>
-                ) : view ? (
-                  "Avatar của bạn"
-                ) : (
-                  "Avatar mẫu"
-                )}
-              </div>
-              <div className="stage-expand">
-                <IconButton
-                  name={wide ? "close" : "expand"}
-                  title={wide ? "Thu nhỏ" : "Phóng to phòng thử"}
-                  onClick={() => setWide(!wide)}
-                />
-              </div>
-              <div className="stage-canvas">{viewer}</div>
-              <div className="stage-tools">
-                <IconButton
-                  name="left"
-                  title="Xoay trái"
-                  onClick={() => setTurn((v) => v - 0.4)}
-                />
-                <IconButton
-                  name="rotate"
-                  title="Góc nhìn ban đầu"
-                  onClick={() => {
-                    setTurn(0);
-                    setZoom(1);
-                    setReset((n) => n + 1);
-                  }}
-                />
-                <IconButton
-                  name="right"
-                  title="Xoay phải"
-                  onClick={() => setTurn((v) => v + 0.4)}
-                />
-                <b />
-                <IconButton
-                  name="minus"
-                  title="Thu nhỏ avatar"
-                  onClick={() => setZoom((v) => Math.max(0.8, v - 0.1))}
-                />
-                <IconButton
-                  name="plus"
-                  title="Phóng to avatar"
-                  onClick={() => setZoom((v) => Math.min(1.6, v + 0.1))}
-                />
-              </div>
-              <span className="stage-hint">Kéo để xoay</span>
+            <div className="mode-tabs">
+              <button
+                aria-pressed={photoMode}
+                onClick={() => {
+                  setWide(false);
+                  setPhotoMode(true);
+                }}
+              >
+                <Icon name="camera" />
+                Ảnh của tôi
+              </button>
+              <button
+                aria-pressed={!photoMode}
+                onClick={() => setPhotoMode(false)}
+              >
+                <Icon name="cube" />
+                Avatar 3D
+              </button>
             </div>
+            <div hidden={!photoMode}>
+              <PhotoStage
+                key={(owner ?? "guest") + "-" + (savedPhoto?.revision ?? 0)}
+                photo={savedPhoto?.src ?? ""}
+                provider={studio?.photoProvider ?? null}
+                avatarId={view?.id}
+                products={products}
+                items={items}
+                edit={avatarEditor}
+                clear={() => void work(removePhoto)}
+              />
+            </div>
+            {!photoMode && (
+              <div className="stage">
+                <div className="stage-label">
+                  <span className="dot" />{" "}
+                  {view &&
+                  studio?.avatar &&
+                  view.version !== studio.avatar.version ? (
+                    <button onClick={() => setView(studio.avatar)}>
+                      Bản cũ · Dùng avatar hiện tại
+                    </button>
+                  ) : view ? (
+                    "Avatar của bạn"
+                  ) : (
+                    "Avatar mẫu"
+                  )}
+                </div>
+                <div className="stage-expand">
+                  <IconButton
+                    name={wide ? "close" : "expand"}
+                    title={wide ? "Thu nhỏ" : "Phóng to phòng thử"}
+                    onClick={() => setWide(!wide)}
+                  />
+                </div>
+                <div className="stage-canvas">{viewer}</div>
+                <div className="stage-tools">
+                  <IconButton
+                    name="left"
+                    title="Xoay trái"
+                    onClick={() => setTurn((v) => v - 0.4)}
+                  />
+                  <IconButton
+                    name="rotate"
+                    title="Góc nhìn ban đầu"
+                    onClick={() => {
+                      setTurn(0);
+                      setZoom(1);
+                      setReset((n) => n + 1);
+                    }}
+                  />
+                  <IconButton
+                    name="right"
+                    title="Xoay phải"
+                    onClick={() => setTurn((v) => v + 0.4)}
+                  />
+                  <b />
+                  <IconButton
+                    name="minus"
+                    title="Thu nhỏ avatar"
+                    onClick={() => setZoom((v) => Math.max(0.8, v - 0.1))}
+                  />
+                  <IconButton
+                    name="plus"
+                    title="Phóng to avatar"
+                    onClick={() => setZoom((v) => Math.min(1.6, v + 0.1))}
+                  />
+                </div>
+                <span className="stage-hint">Kéo để xoay</span>
+              </div>
+            )}
             <div className="wearing">
               <div className="section-line">
-                <h2>Đang mặc</h2>
+                <h2>{photoMode ? "Bộ đồ đã chọn" : "Đang mặc"}</h2>
                 <span>{Object.keys(items).length} món</span>
               </div>
               <div className="worn-list">
@@ -398,14 +493,16 @@ export default function Home() {
                   );
                 })}
               </div>
-              <button
-                className="primary save-look"
-                disabled={!studio || !Object.keys(items).length}
-                onClick={() => (view ? open("save") : avatarEditor())}
-              >
-                <Icon name="save" />
-                {view ? "Lưu bộ phối" : "Tạo avatar cá nhân"}
-              </button>
+              {(view || !photoMode) && (
+                <button
+                  className="primary save-look"
+                  disabled={!studio || !Object.keys(items).length}
+                  onClick={() => (view ? open("save") : avatarEditor())}
+                >
+                  <Icon name="save" />
+                  {view ? "Lưu bộ phối" : "Tạo avatar cá nhân"}
+                </button>
+              )}
             </div>
           </section>
           <section className="collection">
@@ -469,7 +566,7 @@ export default function Home() {
                       {on && (
                         <span className="on-body">
                           <Icon name="check" size={12} />
-                          Đang mặc
+                          {photoMode ? "Đã chọn" : "Đang mặc"}
                         </span>
                       )}
                       <button
@@ -521,7 +618,11 @@ export default function Home() {
           key={panel}
           title={
             {
-              avatar: view ? "Chỉnh avatar" : "Tạo avatar của bạn",
+              avatar: photoMode
+                ? "Ảnh và số đo"
+                : view
+                  ? "Chỉnh avatar"
+                  : "Tạo avatar của bạn",
               details: chosen.name,
               looks: "Bộ phối của bạn",
               save: "Lưu bộ phối",
@@ -536,17 +637,51 @@ export default function Home() {
               <p className="muted">
                 Lưu số đo một lần để dùng khi thử mọi trang phục.
               </p>
-              <div className="editor">
-                <div className="mini-stage">
-                  <Viewer
-                    body={draft}
-                    items={pending ? previewItems : items}
-                    products={products}
-                    turn={0}
-                    zoom={1}
-                    reset={0}
+              {photoMode && (
+                <>
+                  {savedPhoto && !photoFile && (
+                    <img
+                      className="saved-portrait"
+                      src={savedPhoto.src}
+                      alt="Ảnh đã chọn"
+                    />
+                  )}
+                  <PhotoGuide
+                    opened
+                    height={draft.height}
+                    apply={(shape) => setDraft((d) => ({ ...d, ...shape }))}
+                    onPhoto={setPhotoFile}
                   />
-                </div>
+                  {photoFile && (
+                    <p className="muted">Đã chọn {photoFile.name}</p>
+                  )}
+                  <label className="remember">
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => setRemember(e.target.checked)}
+                    />{" "}
+                    Ghi nhớ ảnh trên trình duyệt này để thử lần sau
+                  </label>
+                  <p className="muted">
+                    Chỉ bật trên thiết bị riêng. Nếu không bật, ảnh sẽ mất khi
+                    tải lại trang.
+                  </p>
+                </>
+              )}
+              <div className={photoMode ? "photo-measures" : "editor"}>
+                {!photoMode && (
+                  <div className="mini-stage">
+                    <Viewer
+                      body={draft}
+                      items={pending ? previewItems : items}
+                      products={products}
+                      turn={0}
+                      zoom={1}
+                      reset={0}
+                    />
+                  </div>
+                )}
                 <div>
                   {Object.entries(ranges).map(([k, [min, max, , label]]) => (
                     <label key={k} className="measure">
@@ -575,63 +710,82 @@ export default function Home() {
                   đa {maxInseam(draft)} cm. Hãy chỉnh lại trước khi lưu.
                 </p>
               )}
-              <PhotoGuide
-                height={draft.height}
-                apply={(shape) => setDraft((b) => ({ ...b, ...shape }))}
-              />
-              <label>
-                Khuôn mặt và kiểu tóc
-                <select
-                  value={draft.hair}
-                  onChange={(e) =>
-                    setDraft((b) => ({
-                      ...b,
-                      hair: e.target.value as Body["hair"],
-                    }))
-                  }
-                >
-                  {Object.entries(haircuts).map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>Màu da</label>
-              <div className="swatches">
-                {tones.map((c, i) => (
-                  <button
-                    key={c}
-                    className={draft.tone === c ? "picked" : ""}
-                    style={{ background: c }}
-                    aria-label={"Màu da " + (i + 1)}
-                    aria-pressed={draft.tone === c}
-                    onClick={() => setDraft({ ...draft, tone: c })}
+              {!photoMode && (
+                <>
+                  <PhotoGuide
+                    height={draft.height}
+                    apply={(shape) => setDraft((b) => ({ ...b, ...shape }))}
                   />
-                ))}
-              </div>
+                  <label>
+                    Khuôn mặt và kiểu tóc
+                    <select
+                      value={draft.hair}
+                      onChange={(e) =>
+                        setDraft((b) => ({
+                          ...b,
+                          hair: e.target.value as Body["hair"],
+                        }))
+                      }
+                    >
+                      {Object.entries(haircuts).map(([id, label]) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>Màu da</label>
+                  <div className="swatches">
+                    {tones.map((c, i) => (
+                      <button
+                        key={c}
+                        className={draft.tone === c ? "picked" : ""}
+                        style={{ background: c }}
+                        aria-label={"Màu da " + (i + 1)}
+                        aria-pressed={draft.tone === c}
+                        onClick={() => setDraft({ ...draft, tone: c })}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
               <button
                 className="primary full"
-                disabled={busy || !studio || draft.inseam > maxInseam(draft)}
+                disabled={
+                  busy ||
+                  !studio ||
+                  draft.inseam > maxInseam(draft) ||
+                  (photoMode && !photoFile && !savedPhoto)
+                }
                 onClick={saveAvatar}
               >
-                Lưu avatar{pending ? " và thử đồ" : ""}
+                {photoMode
+                  ? "Lưu ảnh và số đo"
+                  : "Lưu avatar" + (pending ? " và thử đồ" : "")}
               </button>
             </>
           )}
           {panel === "details" && (
             <>
-              <div className="detail-preview">
-                <Viewer
-                  body={body}
-                  items={previewItems}
-                  products={products}
-                  turn={0}
-                  zoom={1}
-                  reset={0}
+              {photoMode ? (
+                <img
+                  className="item-photo"
+                  src={thumbnail(chosen, color)}
+                  alt={chosen.name}
                 />
-                <img src={thumbnail(chosen, color)} alt={chosen.name} />
-              </div>
+              ) : (
+                <div className="detail-preview">
+                  <Viewer
+                    body={body}
+                    items={previewItems}
+                    products={products}
+                    turn={0}
+                    zoom={1}
+                    reset={0}
+                  />
+                  <img src={thumbnail(chosen, color)} alt={chosen.name} />
+                </div>
+              )}
               <div className="detail-meta">
                 <span>{chosen.brand}</span>
                 <strong>{money(chosen.price)}</strong>
@@ -688,7 +842,7 @@ export default function Home() {
                 onClick={equip}
               >
                 <Icon name="hanger" />
-                Thử trên avatar
+                {photoMode ? "Chọn để thử trên ảnh" : "Thử trên avatar"}
               </button>
               {listing.purchaseUrl && (
                 <a

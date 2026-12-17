@@ -1,3 +1,4 @@
+import type { Query } from "./db";
 import {
   Controller,
   Post,
@@ -70,28 +71,7 @@ export class FittingController {
         String(b?.version || ""),
       ]);
       if (!v) throw new NotFoundException("Không tìm thấy phiên bản avatar.");
-      if (
-        !b.items ||
-        typeof b.items !== "object" ||
-        Array.isArray(b.items) ||
-        !Object.keys(b.items).length
-      )
-        fail("Hãy chọn ít nhất một món.");
-      const items: Partial<Record<Slot, Item>> = {};
-      for (const [slot, input] of Object.entries(b.items)) {
-        const i = input as Item;
-        if (!i || !sizes.includes(i.size)) fail("Size không hợp lệ.");
-        const [p] = await q(
-          productsSql + " WHERE p.id=$1 AND p.status='published'",
-          [String(i.productId)],
-        );
-        if (!p || slot !== slotOf(p.style) || i.productId !== p.id)
-          fail("Sản phẩm không hợp lệ.");
-        const listing = optionsFor(productRow(p));
-        if (!listing.chart[i.size] || !listing.colors.includes(i.color))
-          fail("Món đồ, màu hoặc vị trí không hợp lệ.");
-        items[slot as Slot] = { productId: p.id, color: i.color, size: i.size };
-      }
+      const items = await validateOutfit(q, b.items);
       const id = randomUUID();
       await q(
         "INSERT INTO looks(id,owner,version,name,items,created) VALUES($1,$2,$3,$4,$5,$6)",
@@ -141,4 +121,29 @@ export class FittingController {
       return { ok: true };
     });
   }
+}
+export async function validateOutfit(q: Query, inputItems: unknown) {
+  if (
+    !inputItems ||
+    typeof inputItems !== "object" ||
+    Array.isArray(inputItems) ||
+    !Object.keys(inputItems).length
+  )
+    fail("Hãy chọn ít nhất một món.");
+  const items: Partial<Record<Slot, Item>> = {};
+  for (const [slot, input] of Object.entries(inputItems)) {
+    const i = input as Item;
+    if (!i || !sizes.includes(i.size)) fail("Size không hợp lệ.");
+    const [p] = await q(
+      productsSql + " WHERE p.id=$1 AND p.status='published'",
+      [String(i.productId)],
+    );
+    if (!p || slot !== slotOf(p.style) || i.productId !== p.id)
+      fail("Sản phẩm không hợp lệ.");
+    const listing = optionsFor(productRow(p));
+    if (!listing.chart[i.size] || !listing.colors.includes(i.color))
+      fail("Món đồ, màu hoặc vị trí không hợp lệ.");
+    items[slot as Slot] = { productId: p.id, color: i.color, size: i.size };
+  }
+  return items;
 }

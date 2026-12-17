@@ -46,6 +46,7 @@ export const defaultBody: Body = {
 export type Avatar = { id: string; version: string; body: Body };
 export type SizeChart = Partial<Record<Size, [number, number]>>;
 export type Listing = {
+  photoColors?: string[];
   colors: string[];
   chart: SizeChart;
   purchaseUrl?: string;
@@ -70,6 +71,8 @@ export type Look = {
 export type Account = { id: string; email: string | null; role: string };
 export type Shop = { id: string; name: string };
 export type Studio = {
+  photoEnabled: boolean;
+  photoProvider: "huggingface" | "fashn" | null;
   account: Account;
   avatar: Avatar | null;
   products: Product[];
